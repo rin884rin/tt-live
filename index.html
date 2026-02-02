@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>卓球大会 進行状況</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+    }
+    .table-row {
+      padding: 8px;
+      margin: 4px 0;
+      border-radius: 6px;
+    }
+    .playing {
+      background-color: #ffcccc;
+    }
+    .empty {
+      background-color: #ccffcc;
+    }
+  </style>
+</head>
+<body>
+
+<h1>卓球大会 進行状況</h1>
+
+<div id="tables"></div>
+
+<hr>
+
+<h2>運営入力</h2>
+台番号：
+<input id="tableId" placeholder="例: 1">
+試合名：
+<input id="match" placeholder="例: 田中 vs 鈴木">
+状態：
+<select id="status">
+  <option value="playing">playing</option>
+  <option value="empty">empty</option>
+</select>
+<button onclick="updateTable()">更新</button>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm";
+
+/* ===== ここだけ書き換える ===== */
+const supabaseUrl = "https://rqzytoqkfehhwufwivep.supabase.co";
+const supabaseKey = "sb_publishable_6f0_VEYP_4byYswcI25tfA_y-VsSXMV";
+/* ============================ */
+
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+/* データ読み込み＆表示 */
+async function loadTables() {
+  const { data } = await supabase
+    .from("tables")
+    .select("*")
+    .order("id");
+
+  const div = document.getElementById("tables");
+  div.innerHTML = "";
+
+  data.forEach(row => {
+    div.innerHTML += `
+      <div class="table-row ${row.status}">
+        ${row.id}番台：
+        ${row.status} /
+        ${row.match || ""}
+      </div>
+    `;
+  });
+}
+
+/* 初回読み込み */
+loadTables();
+
+/* ===== Step6: リアルタイム監視 ===== */
+supabase
+  .channel("realtime tables")
+  .on(
+    "postgres_changes",
+    { event: "*", schema: "public", table: "tables" },
+    payload => {
+      loadTables();
+    }
+  )
+  .subscribe();
+
+/* ===== Step7: 運営更新処理 ===== */
+async function updateTable() {
+  const id = document.getElementById("tableId").value;
+  const match = document.getElementById("match").value;
+  const status = document.getElementById("status").value;
+
+  await supabase
+    .from("tables")
+    .update({ status: status, match: match })
+    .eq("id", id);
+
+  document.getElementById("match").value = "";
+}
+</script>
+
+</body>
+</html>
